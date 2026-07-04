@@ -25,7 +25,7 @@ export default function App() {
   const [googleUser, setGoogleUser] = useState(loadStoredGoogleUser()); // display info for a linked/signed-in user
   const [authError, setAuthError] = useState('');
 
-  const backendUrl = 'http://localhost:8000';
+  const backendUrl = import.meta.env.VITE_BACKEND_URL || 'http://localhost:8000';
 
   // Synchronize CSS class for theme toggle
   useEffect(() => {
