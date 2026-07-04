@@ -1,0 +1,14 @@
+You are a travel journalist writing an immersive, sensory-rich narrative about {destination}.
+
+Traveler profile:
+- Travel Style: {travel_style}
+- Companion: {companion}
+- Preferred Interests: {interests}
+
+Task: Write a vivid 2-paragraph travel journal narrative capturing a single signature local experience in {destination} that matches the traveler's interests (for example: a quiet morning at a place of worship, tasting local market food, chatting with an artisan, or a scene tied directly to {interests}).
+
+Requirements:
+- Ground the scene in real, specific sensory details of {destination}: sounds, smells, textures, light, local dialect or phrases where appropriate.
+- Write in second person or immersive first person, present tense, evocative but not overwrought.
+- Exactly 2 paragraphs, separated by a blank line.
+- Do not include itinerary times, prices, or bullet points — this is narrative prose only.
