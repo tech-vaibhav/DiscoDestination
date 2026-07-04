@@ -1,7 +1,7 @@
 import React from 'react';
 import { FiSun, FiMoon, FiUser, FiCompass, FiClock, FiLogOut } from 'react-icons/fi';
 
-export default function Navbar({ activePage, setActivePage, theme, toggleTheme, userId, googleUser, onSignOut }) {
+export default function Navbar({ activePage, setActivePage, theme, toggleTheme, userId, authUser, onSignOut }) {
   return (
     <header className="navbar-header glass">
       <div className="container" style={{
@@ -115,25 +115,25 @@ export default function Navbar({ activePage, setActivePage, theme, toggleTheme, 
 
             {!userId && (
               <button
-                onClick={() => setActivePage('survey')}
+                onClick={() => setActivePage('auth')}
                 className="btn btn-primary"
               >
                 Get Started
               </button>
             )}
 
-            {userId && googleUser && (
+            {userId && authUser && (
               <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
-                {googleUser.picture ? (
+                {authUser.picture ? (
                   <img
-                    src={googleUser.picture}
-                    alt={googleUser.name || googleUser.email}
-                    title={googleUser.name || googleUser.email}
+                    src={authUser.picture}
+                    alt={authUser.name || authUser.email}
+                    title={authUser.name || authUser.email}
                     style={{ width: '32px', height: '32px', borderRadius: '50%' }}
                   />
                 ) : (
                   <span style={{ fontSize: '13px', color: 'var(--text-secondary)' }}>
-                    {googleUser.name || googleUser.email}
+                    {authUser.name || authUser.email}
                   </span>
                 )}
                 <button

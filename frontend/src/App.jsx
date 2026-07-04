@@ -1,15 +1,16 @@
 import React, { useState, useEffect } from 'react';
 import Navbar from './components/Navbar';
 import Landing from './pages/Landing';
+import AuthChoice from './pages/AuthChoice';
 import Survey from './pages/Survey';
 import Dashboard from './pages/Dashboard';
 import ExperienceDetail from './pages/ExperienceDetail';
 import Profile from './pages/Profile';
 import History from './pages/History';
 
-const loadStoredGoogleUser = () => {
+const loadStoredAuthUser = () => {
   try {
-    const raw = localStorage.getItem('disco_google_user');
+    const raw = localStorage.getItem('disco_auth_user');
     return raw ? JSON.parse(raw) : null;
   } catch {
     return null;
@@ -21,8 +22,9 @@ export default function App() {
   const [userId, setUserId] = useState(localStorage.getItem('disco_user_id') || null);
   const [theme, setTheme] = useState(localStorage.getItem('disco_theme') || 'light');
   const [currentRecommendation, setCurrentRecommendation] = useState(null);
-  const [googleIdentity, setGoogleIdentity] = useState(null); // pending identity, not yet linked to a profile
-  const [googleUser, setGoogleUser] = useState(loadStoredGoogleUser()); // display info for a linked/signed-in user
+  const [googleIdentity, setGoogleIdentity] = useState(null); // pending Google identity, not yet linked to a profile
+  const [pendingAccount, setPendingAccount] = useState(null); // pending email/password account, not yet linked to a profile
+  const [authUser, setAuthUser] = useState(loadStoredAuthUser()); // display info for a linked/signed-in user (Google or email)
   const [authError, setAuthError] = useState('');
 
   const backendUrl = import.meta.env.VITE_BACKEND_URL || 'http://localhost:8000';
@@ -41,11 +43,11 @@ export default function App() {
   // Route protection - if user profile doesn't exist, restrict pages
   useEffect(() => {
     if (!userId) {
-      if (activePage !== 'landing' && activePage !== 'survey') {
+      if (!['landing', 'auth', 'survey'].includes(activePage)) {
         setActivePage('landing');
       }
     } else {
-      if (activePage === 'landing') {
+      if (activePage === 'landing' || activePage === 'auth') {
         setActivePage('dashboard');
       }
     }
@@ -57,11 +59,13 @@ export default function App() {
 
   const handleSurveyComplete = (newUserId) => {
     setUserId(newUserId);
-    if (googleIdentity) {
-      const user = { name: googleIdentity.name, email: googleIdentity.email, picture: googleIdentity.picture };
-      localStorage.setItem('disco_google_user', JSON.stringify(user));
-      setGoogleUser(user);
+    const identity = googleIdentity || pendingAccount;
+    if (identity) {
+      const user = { name: identity.name, email: identity.email, picture: identity.picture };
+      localStorage.setItem('disco_auth_user', JSON.stringify(user));
+      setAuthUser(user);
       setGoogleIdentity(null);
+      setPendingAccount(null);
     }
     setActivePage('dashboard');
   };
@@ -78,9 +82,9 @@ export default function App() {
     if (result.has_profile && result.user_id) {
       // Returning user — go straight to their dashboard
       localStorage.setItem('disco_user_id', result.user_id);
-      localStorage.setItem('disco_google_user', JSON.stringify(user));
+      localStorage.setItem('disco_auth_user', JSON.stringify(user));
       setUserId(result.user_id);
-      setGoogleUser(user);
+      setAuthUser(user);
       setActivePage('dashboard');
     } else {
       // New Google identity — finish onboarding, then link the profile in handleSurveyComplete
@@ -89,12 +93,37 @@ export default function App() {
     }
   };
 
+  // Called when the user submits the email/password "Create Account" form — the account
+  // itself isn't written to the DB until the survey completes (see handleSurveyComplete),
+  // mirroring how Google identities are linked.
+  const handleProceedToSurveyWithAccount = (accountData) => {
+    setAuthError('');
+    setPendingAccount(accountData);
+    setActivePage('survey');
+  };
+
+  // Called after a successful email/password login (see /api/auth/login)
+  const handleLoginResult = (result) => {
+    if (result.error) {
+      setAuthError(result.error);
+      return;
+    }
+    setAuthError('');
+    const user = { name: result.name, email: result.email };
+    localStorage.setItem('disco_user_id', result.user_id);
+    localStorage.setItem('disco_auth_user', JSON.stringify(user));
+    setUserId(result.user_id);
+    setAuthUser(user);
+    setActivePage('dashboard');
+  };
+
   const handleSignOut = () => {
     localStorage.removeItem('disco_user_id');
-    localStorage.removeItem('disco_google_user');
+    localStorage.removeItem('disco_auth_user');
     setUserId(null);
-    setGoogleUser(null);
+    setAuthUser(null);
     setGoogleIdentity(null);
+    setPendingAccount(null);
     setActivePage('landing');
   };
 
@@ -106,7 +135,7 @@ export default function App() {
         theme={theme}
         toggleTheme={toggleTheme}
         userId={userId}
-        googleUser={googleUser}
+        authUser={authUser}
         onSignOut={handleSignOut}
       />
 
@@ -115,9 +144,17 @@ export default function App() {
           <Landing
             setActivePage={setActivePage}
             userId={userId}
+          />
+        )}
+
+        {activePage === 'auth' && (
+          <AuthChoice
             backendUrl={backendUrl}
             onGoogleAuthResult={handleGoogleAuthResult}
-            authError={authError}
+            onLoginResult={handleLoginResult}
+            onProceedToSurveyWithAccount={handleProceedToSurveyWithAccount}
+            onContinueAsGuest={() => setActivePage('survey')}
+            externalError={authError}
           />
         )}
 
@@ -126,6 +163,7 @@ export default function App() {
             onComplete={handleSurveyComplete}
             backendUrl={backendUrl}
             googleIdentity={googleIdentity}
+            pendingAccount={pendingAccount}
           />
         )}
         

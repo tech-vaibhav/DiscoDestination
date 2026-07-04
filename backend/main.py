@@ -2,6 +2,7 @@ import os
 import json
 import logging
 import itertools
+import bcrypt
 from concurrent.futures import ThreadPoolExecutor, as_completed
 from typing import List, Optional
 from fastapi import FastAPI, Depends, HTTPException, Header, status
@@ -39,6 +40,10 @@ def _run_lightweight_migrations():
             conn.execute(text("ALTER TABLE users ADD COLUMN google_id VARCHAR(255)"))
         if "email" not in existing_columns:
             conn.execute(text("ALTER TABLE users ADD COLUMN email VARCHAR(255)"))
+        if "name" not in existing_columns:
+            conn.execute(text("ALTER TABLE users ADD COLUMN name VARCHAR(255)"))
+        if "password_hash" not in existing_columns:
+            conn.execute(text("ALTER TABLE users ADD COLUMN password_hash VARCHAR(255)"))
 
 _run_lightweight_migrations()
 
@@ -63,13 +68,23 @@ class UserProfileCreate(BaseModel):
     default_days: int = Field(5, ge=1, le=14, description="Default number of days for itinerary")
     interests: List[str] = Field(..., description="List of preferred interests")
     google_id: Optional[str] = Field(None, description="Google account sub claim, links profile to a Google Sign-In identity")
-    email: Optional[str] = Field(None, description="Email from Google Sign-In, if the profile was created via Google auth")
+    email: Optional[str] = Field(None, description="Account email, from Google Sign-In or email/password signup")
+    name: Optional[str] = Field(None, description="Display name")
+    password: Optional[str] = Field(None, min_length=8, description="Plaintext password for email/password signup; hashed server-side, never stored or returned as-is")
 
 class UserProfileResponse(UserProfileCreate):
     id: str
+    password: Optional[str] = Field(default=None, exclude=True)
 
     class Config:
         from_attributes = True
+
+class LoginRequest(BaseModel):
+    email: str
+    password: str
+
+class CheckEmailRequest(BaseModel):
+    email: str
 
 class RecommendRequest(BaseModel):
     user_id: str
@@ -283,6 +298,29 @@ def google_auth(body: GoogleAuthRequest, db: Session = Depends(get_db)):
     }
 
 
+@app.post("/api/auth/check-email")
+def check_email(body: CheckEmailRequest, db: Session = Depends(get_db)):
+    """Tell the signup form whether an email is already taken, and by which auth method."""
+    existing = db.query(models.User).filter(models.User.email == body.email.strip().lower()).first()
+    if not existing:
+        return {"available": True, "provider": None}
+    return {"available": False, "provider": "google" if existing.google_id else "password"}
+
+@app.post("/api/auth/login")
+def login(body: LoginRequest, db: Session = Depends(get_db)):
+    """Authenticate an email/password account and return its profile identifiers."""
+    db_user = db.query(models.User).filter(models.User.email == body.email.strip().lower()).first()
+    if not db_user or not db_user.password_hash:
+        raise HTTPException(status_code=401, detail="Invalid email or password.")
+    if not bcrypt.checkpw(body.password.encode("utf-8"), db_user.password_hash.encode("utf-8")):
+        raise HTTPException(status_code=401, detail="Invalid email or password.")
+    return {
+        "user_id": str(db_user.id),
+        "email": db_user.email,
+        "name": db_user.name,
+        "has_profile": True
+    }
+
 @app.post("/api/verify-key")
 def verify_gemini_key(api_key: Optional[str] = Depends(get_api_key)):
     if not api_key:
@@ -306,9 +344,21 @@ def create_user_profile(profile: UserProfileCreate, db: Session = Depends(get_db
         if existing:
             raise HTTPException(status_code=409, detail="A profile is already linked to this Google account.")
 
+    normalized_email = profile.email.strip().lower() if profile.email else None
+    if normalized_email:
+        existing_email = db.query(models.User).filter(models.User.email == normalized_email).first()
+        if existing_email:
+            raise HTTPException(status_code=409, detail="An account with this email already exists.")
+
+    password_hash = None
+    if profile.password:
+        password_hash = bcrypt.hashpw(profile.password.encode("utf-8"), bcrypt.gensalt()).decode("utf-8")
+
     db_user = models.User(
         google_id=profile.google_id,
-        email=profile.email,
+        email=normalized_email,
+        name=profile.name,
+        password_hash=password_hash,
         travel_style=profile.travel_style,
         pace=profile.pace,
         companion=profile.companion,
@@ -324,6 +374,7 @@ def create_user_profile(profile: UserProfileCreate, db: Session = Depends(get_db
         id=str(db_user.id),
         google_id=db_user.google_id,
         email=db_user.email,
+        name=db_user.name,
         travel_style=db_user.travel_style,
         pace=db_user.pace,
         companion=db_user.companion,
@@ -351,6 +402,7 @@ def update_user_profile(user_id: str, profile: UserProfileCreate, db: Session = 
         id=str(db_user.id),
         google_id=db_user.google_id,
         email=db_user.email,
+        name=db_user.name,
         travel_style=db_user.travel_style,
         pace=db_user.pace,
         companion=db_user.companion,
@@ -368,6 +420,7 @@ def get_user_profile(user_id: str, db: Session = Depends(get_db)):
         id=str(db_user.id),
         google_id=db_user.google_id,
         email=db_user.email,
+        name=db_user.name,
         travel_style=db_user.travel_style,
         pace=db_user.pace,
         companion=db_user.companion,

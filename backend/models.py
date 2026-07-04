@@ -36,7 +36,9 @@ class User(Base):
 
     id = Column(GUID, primary_key=True, default=uuid.uuid4)
     google_id = Column(String(255), unique=True, nullable=True, index=True)
-    email = Column(String(255), nullable=True)
+    email = Column(String(255), unique=True, nullable=True, index=True)
+    name = Column(String(255), nullable=True)
+    password_hash = Column(String(255), nullable=True)  # null for Google-only accounts
     travel_style = Column(String(50), nullable=False)
     pace = Column(String(50), nullable=False)
     companion = Column(String(50), nullable=False)

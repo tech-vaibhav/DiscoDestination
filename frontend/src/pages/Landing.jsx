@@ -1,8 +1,7 @@
 import React from 'react';
 import { FiArrowRight, FiHeart, FiMapPin, FiBookOpen, FiDollarSign } from 'react-icons/fi';
-import GoogleSignInButton from '../components/GoogleSignInButton';
 
-export default function Landing({ setActivePage, userId, backendUrl, onGoogleAuthResult, authError }) {
+export default function Landing({ setActivePage, userId }) {
   return (
     <div style={{ position: 'relative', minHeight: 'calc(100vh - 70px)', overflow: 'hidden', display: 'flex', alignItems: 'center' }}>
       {/* Decorative Gradients */}
@@ -42,39 +41,13 @@ export default function Landing({ setActivePage, userId, backendUrl, onGoogleAut
             uncovers authentic hidden gems, and writes immersive local stories tailored to your personal vibe, budget, and travel style.
           </p>
 
-          {userId ? (
-            <button
-              onClick={() => setActivePage('dashboard')}
-              className="btn btn-primary"
-              style={{ padding: '14px 28px', fontSize: '16px', borderRadius: 'var(--radius-lg)' }}
-            >
-              Go to Dashboard <FiArrowRight size={18} />
-            </button>
-          ) : (
-            <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '16px' }}>
-              {authError && (
-                <div style={{
-                  backgroundColor: 'rgba(239, 68, 68, 0.1)',
-                  border: '1.5px solid var(--danger-color)',
-                  color: 'var(--danger-color)',
-                  padding: '10px 16px',
-                  borderRadius: 'var(--radius-sm)',
-                  fontSize: '13px',
-                  maxWidth: '360px'
-                }}>
-                  {authError}
-                </div>
-              )}
-              <GoogleSignInButton backendUrl={backendUrl} onAuthResult={onGoogleAuthResult} />
-              <button
-                onClick={() => setActivePage('survey')}
-                className="btn btn-secondary"
-                style={{ padding: '10px 20px', fontSize: '14px', borderRadius: 'var(--radius-lg)' }}
-              >
-                Continue as Guest <FiArrowRight size={16} />
-              </button>
-            </div>
-          )}
+          <button
+            onClick={() => setActivePage(userId ? 'dashboard' : 'auth')}
+            className="btn btn-primary"
+            style={{ padding: '14px 28px', fontSize: '16px', borderRadius: 'var(--radius-lg)' }}
+          >
+            {userId ? 'Go to Dashboard' : 'Begin Your Journey'} <FiArrowRight size={18} />
+          </button>
         </div>
 
         {/* Features Row */}

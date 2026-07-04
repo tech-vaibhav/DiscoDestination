@@ -38,7 +38,7 @@ const BUDGET_OPTIONS = [
   { id: 'Luxury', label: 'Luxury', desc: 'Exclusive access, fine dining, private drivers' }
 ];
 
-export default function Survey({ onComplete, backendUrl, googleIdentity }) {
+export default function Survey({ onComplete, backendUrl, googleIdentity, pendingAccount }) {
   const [step, setStep] = useState(1);
   const [interests, setInterests] = useState([]);
   const [travelStyle, setTravelStyle] = useState('Slow Traveler');
@@ -86,12 +86,15 @@ export default function Survey({ onComplete, backendUrl, googleIdentity }) {
           default_days: defaultDays,
           interests,
           google_id: googleIdentity?.google_id || null,
-          email: googleIdentity?.email || null
+          email: googleIdentity?.email || pendingAccount?.email || null,
+          name: pendingAccount?.name || googleIdentity?.name || null,
+          password: pendingAccount?.password || null
         })
       });
 
       if (!response.ok) {
-        throw new Error('Failed to save profile. Please try again.');
+        const errData = await response.json().catch(() => ({}));
+        throw new Error(errData.detail || 'Failed to save profile. Please try again.');
       }
 
       const data = await response.json();
@@ -139,7 +142,7 @@ export default function Survey({ onComplete, backendUrl, googleIdentity }) {
           </div>
         </div>
 
-        {googleIdentity && (
+        {(googleIdentity || pendingAccount) && (
           <div style={{
             backgroundColor: 'var(--bg-tertiary)',
             border: '1px solid var(--border-color)',
@@ -148,7 +151,9 @@ export default function Survey({ onComplete, backendUrl, googleIdentity }) {
             borderRadius: 'var(--radius-sm)',
             fontSize: '13px'
           }}>
-            Signed in as <strong style={{ color: 'var(--text-primary)' }}>{googleIdentity.name || googleIdentity.email}</strong> — finish these steps to link your profile.
+            Signed in as <strong style={{ color: 'var(--text-primary)' }}>
+              {(googleIdentity || pendingAccount).name || (googleIdentity || pendingAccount).email}
+            </strong> — finish these steps to create your profile.
           </div>
         )}
 
